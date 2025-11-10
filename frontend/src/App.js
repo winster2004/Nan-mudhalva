@@ -1,53 +1,68 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import './App.css';
+import LandingPage from './pages/LandingPage';
+import Dashboard from './pages/Dashboard';
+import CourseDetail from './pages/CourseDetail';
+import CoursePlayer from './pages/CoursePlayer';
+import InstructorDashboard from './pages/InstructorDashboard';
+import CreateCourse from './pages/CreateCourse';
+import PaymentSuccess from './pages/PaymentSuccess';
+import MyCourses from './pages/MyCourses';
+import Certificates from './pages/Certificates';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+function App() {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem('token'));
 
-const Home = () => {
-  const helloWorldApi = async () => {
+  useEffect(() => {
+    if (token) {
+      fetchUser();
+    }
+  }, [token]);
+
+  const fetchUser = async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/me`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+      } else {
+        logout();
+      }
+    } catch (error) {
+      console.error('Failed to fetch user', error);
     }
   };
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+  const login = (newToken, userData) => {
+    localStorage.setItem('token', newToken);
+    setToken(newToken);
+    setUser(userData);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+  };
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
-
-function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<LandingPage user={user} login={login} logout={logout} />} />
+        <Route path="/dashboard" element={user ? <Dashboard user={user} logout={logout} /> : <Navigate to="/" />} />
+        <Route path="/courses/:courseId" element={<CourseDetail user={user} token={token} logout={logout} />} />
+        <Route path="/learn/:courseId" element={user ? <CoursePlayer user={user} token={token} logout={logout} /> : <Navigate to="/" />} />
+        <Route path="/instructor" element={user && (user.role === 'instructor' || user.role === 'admin') ? <InstructorDashboard user={user} token={token} logout={logout} /> : <Navigate to="/" />} />
+        <Route path="/create-course" element={user && (user.role === 'instructor' || user.role === 'admin') ? <CreateCourse user={user} token={token} logout={logout} /> : <Navigate to="/" />} />
+        <Route path="/my-courses" element={user ? <MyCourses user={user} token={token} logout={logout} /> : <Navigate to="/" />} />
+        <Route path="/certificates" element={user ? <Certificates user={user} token={token} logout={logout} /> : <Navigate to="/" />} />
+        <Route path="/payment-success" element={user ? <PaymentSuccess user={user} token={token} logout={logout} /> : <Navigate to="/" />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
